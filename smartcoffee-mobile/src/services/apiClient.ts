@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { NativeModules, Platform } from 'react-native';
+import { getExpoGoProjectConfig } from 'expo';
+import { NativeModules, Platform, TurboModuleRegistry } from 'react-native';
 
 /**
  * Paquete ui.comunicacion — ClienteAPIRest (Capa 1A Móvil Android / Web).
@@ -8,7 +9,7 @@ import { NativeModules, Platform } from 'react-native';
 
 const TOKEN_KEY = 'smartcoffee_mobile_jwt';
 const USER_KEY = 'smartcoffee_mobile_user';
-const DEFAULT_LAN_HOST = '192.168.1.44';
+const DEFAULT_LAN_HOST = '172.16.17.169';
 
 export interface UsuarioSesion {
   id_persona: number;
@@ -22,20 +23,46 @@ export interface UsuarioSesion {
   permisos?: string[];
 }
 
+function extraerHostValido(fuente?: string | null): string | null {
+  if (!fuente) return null;
+  const limpia = String(fuente).trim();
+  const match = limpia.match(/^(?:https?:\/\/|exp:\/\/)?([^:/\s]+)/i);
+  const host = match?.[1];
+  if (host && host !== 'localhost' && host !== '127.0.0.1' && host !== '10.0.2.2') {
+    return host;
+  }
+  return null;
+}
+
 export function resolverHostBackend(): string {
   if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location?.hostname) {
     return window.location.hostname;
   }
-  // En Expo Go (Android/iOS), detecta automáticamente la IP Wi-Fi del PC que sirve el bundle Metro
+
+  // 1. Expo Go (SDK 58+ / Nueva Arquitectura): detecta la IP real del servidor Metro
   try {
-    const scriptURL: string | undefined = NativeModules?.SourceCode?.scriptURL;
-    if (scriptURL) {
-      const match = scriptURL.match(/^https?:\/\/([^:/]+)/i);
-      if (match?.[1] && match[1] !== 'localhost' && match[1] !== '127.0.0.1') {
-        return match[1];
-      }
-    }
+    const cfg: any = getExpoGoProjectConfig?.();
+    const hostExpo =
+      extraerHostValido(cfg?.debuggerHost) ||
+      extraerHostValido(cfg?.hostUri) ||
+      extraerHostValido(cfg?.bundleUrl);
+    if (hostExpo) return hostExpo;
   } catch {}
+
+  // 2. React Native TurboModule SourceCode (Nueva Arquitectura)
+  try {
+    const sc: any = TurboModuleRegistry?.get?.('SourceCode');
+    const url = sc?.getConstants?.()?.scriptURL || sc?.scriptURL;
+    const hostTurbo = extraerHostValido(url);
+    if (hostTurbo) return hostTurbo;
+  } catch {}
+
+  // 3. React Native NativeModules SourceCode (Arquitectura clásica)
+  try {
+    const hostLegacy = extraerHostValido(NativeModules?.SourceCode?.scriptURL);
+    if (hostLegacy) return hostLegacy;
+  } catch {}
+
   return DEFAULT_LAN_HOST;
 }
 
@@ -96,11 +123,21 @@ class ClienteAPIRest {
       headers.Authorization = `Bearer ${token}`;
     }
 
-    const resp = await fetch(`${obtenerBaseApiUrl()}${ruta}`, {
-      method: metodo,
-      headers,
-      body: cuerpo !== undefined && metodo !== 'GET' ? JSON.stringify(cuerpo) : undefined,
-    });
+    const urlCompleta = `${obtenerBaseApiUrl()}${ruta}`;
+    let resp: Response;
+    try {
+      resp = await fetch(urlCompleta, {
+        method: metodo,
+        headers,
+        body: cuerpo !== undefined && metodo !== 'GET' ? JSON.stringify(cuerpo) : undefined,
+      });
+    } catch {
+      throw new ApiError(
+        `No se pudo conectar al servidor (${obtenerBaseWebUrl()}). Verifica que el PC y el celular estén en el mismo Wi-Fi.`,
+        0,
+        { url: urlCompleta }
+      );
+    }
 
     let data: any = {};
     try {
