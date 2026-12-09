@@ -1,0 +1,52 @@
+# Dependencias (se reinstalan con composer install / npm install)
+node_modules/
+**/node_modules/
+smartcoffee-backend/vendor/
+
+# Entorno local y secretos
+.env
+**/.env
+!.env.example
+!**/.env.example
+
+# Cachés, logs y artefactos temporales de Laravel
+smartcoffee-backend/bootstrap/cache/*.php
+!smartcoffee-backend/bootstrap/cache/.gitignore
+smartcoffee-backend/storage/logs/*.log
+smartcoffee-backend/storage/framework/cache/data/*
+smartcoffee-backend/storage/framework/sessions/*
+smartcoffee-backend/storage/framework/views/*.php
+smartcoffee-backend/storage/*.key
+smartcoffee-backend/public/hot
+smartcoffee-backend/public/storage
+smartcoffee-backend/.phpunit.result.cache
+
+# Cachés y artefactos locales de Expo / React Native
+smartcoffee-mobile/.expo/
+smartcoffee-mobile/dist/
+smartcoffee-mobile/web-build/
+smartcoffee-mobile/.claude/
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.orig.*
+
+# Documentos académicos, manuales y recursos crudos (se conservan solo localmente)
+documentacion/
+Recursos Diseño SmartCoffee/
+*.pdf
+Logo SmartCoffee (1).png
+
+# Archivos temporales de Windows, Office y editores
+Thumbs.db
+desktop.ini
+.DS_Store
+~$*.docx
+~$*.xlsx
+~$*.pptx
+*.tmp
+*.bak
+.idea/
+.vscode/
